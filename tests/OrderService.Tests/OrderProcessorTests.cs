@@ -82,6 +82,16 @@ public sealed class OrderProcessorTests : IDisposable
         Assert.Equal(0, order.DiscountCents);
     }
 
+    [Fact]
+    public async Task Processing_does_not_load_order_history_into_change_tracker()
+    {
+        AddHistory(3, 200, 1_000);
+        _db.ChangeTracker.Clear();
+        var order = await ProcessNewOrder(3, 10_000);
+        Assert.Equal(1_000, order.DiscountCents);
+        Assert.Single(_db.ChangeTracker.Entries<Order>());
+    }
+
     public void Dispose()
     {
         _db.Dispose();
