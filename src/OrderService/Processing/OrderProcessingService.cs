@@ -10,13 +10,17 @@ public sealed class OrderProcessingService(OrderDbContext db)
     {
         var order = await db.Orders.FirstAsync(o => o.Id == orderId, ct);
 
-        // Lifetime statistics are aggregated in the database.
-        var history = db.Orders
-            .AsNoTracking()
-            .Where(o => o.CustomerId == order.CustomerId && o.Status == OrderStatus.Completed);
+        var customer = await db.Customers
+            .FirstAsync(c => c.Id == order.CustomerId, ct);
 
-        var lifetimeOrders = await history.CountAsync(ct);
-        var lifetimeSpend = lifetimeOrders == 0 ? 0 : await history.SumAsync(o => o.TotalCents, ct);
+        // Use the customer's full order history for loyalty evaluation so that
+        // future rules (e.g. seasonal or category-based tiers) can inspect individual orders.
+        var history = await db.Orders
+            .Where(o => o.CustomerId == customer.Id && o.Status == OrderStatus.Completed)
+            .ToListAsync(ct);
+
+        var lifetimeOrders = history.Count;
+        var lifetimeSpend = history.Sum(o => o.TotalCents);
 
         order.DiscountCents = LoyaltyCalculator.DiscountCents(lifetimeOrders, lifetimeSpend, order.TotalCents);
         order.Status = OrderStatus.Completed;
