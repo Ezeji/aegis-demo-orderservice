@@ -11,7 +11,9 @@ public sealed class OrderMetrics : IDisposable
     public const string MeterName = "OrderService";
 
     public static readonly double[] DurationBuckets =
-        [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+        // Fine-grained boundaries around the 100 ms p95 SLO (INC-0011): with only 0.05/0.1/0.25 the
+        // histogram_quantile interpolation turned small shifts near 100 ms into 107-221 ms readings.
+        [0.005, 0.01, 0.025, 0.05, 0.06, 0.075, 0.09, 0.1, 0.11, 0.125, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 1, 2.5, 5, 10];
 
     private readonly Meter _meter;
     private readonly Histogram<double> _duration;

@@ -13,7 +13,8 @@ public sealed class OrderDbContext(DbContextOptions<OrderDbContext> options) : D
         modelBuilder.Entity<Order>(o =>
         {
             o.ToTable("Orders");
-            o.HasIndex(x => new { x.CustomerId, x.Status });
+            // Covering index for the loyalty aggregate (COUNT/SUM of TotalCents per customer+status).
+            o.HasIndex(x => new { x.CustomerId, x.Status, x.TotalCents });
             o.Property(x => x.Status).HasMaxLength(16);
         });
     }
