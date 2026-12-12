@@ -36,7 +36,9 @@ public sealed class OrderProcessorTests : IDisposable
         _db.Orders.Add(order);
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
-        return await new OrderProcessingService(_db).ProcessAsync(order.Id, CancellationToken.None);
+        return await new OrderProcessingService(_db,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderProcessingService>.Instance)
+            .ProcessAsync(order.Id, CancellationToken.None);
     }
 
     [Fact]

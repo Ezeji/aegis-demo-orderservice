@@ -4,7 +4,7 @@ using OrderService.Data;
 namespace OrderService.Processing;
 
 /// <summary>Processes a single pending order: applies the loyalty discount and completes it.</summary>
-public sealed class OrderProcessingService(OrderDbContext db)
+public sealed class OrderProcessingService(OrderDbContext db, ILogger<OrderProcessingService> logger)
 {
     public async Task<Order> ProcessAsync(long orderId, CancellationToken ct)
     {
@@ -17,6 +17,17 @@ public sealed class OrderProcessingService(OrderDbContext db)
 
         var lifetimeOrders = await history.CountAsync(ct);
         var lifetimeSpend = lifetimeOrders == 0 ? 0 : await history.SumAsync(o => o.TotalCents, ct);
+
+        try
+        {
+            // Tier lookup (v1.2.0): keyed by customer; the order still completes with the base discount on failure.
+            TierLookup.Resolve(order.CustomerId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogWarning(ex, "Tier lookup failed for order {OrderId}, customer {CustomerId}",
+                order.Id, order.CustomerId);
+        }
 
         order.DiscountCents = LoyaltyCalculator.DiscountCents(lifetimeOrders, lifetimeSpend, order.TotalCents);
         order.Status = OrderStatus.Completed;
