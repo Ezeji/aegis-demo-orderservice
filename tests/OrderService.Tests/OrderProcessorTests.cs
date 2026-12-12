@@ -98,6 +98,17 @@ public sealed class OrderProcessorTests : IDisposable
         Assert.Equal(0, order.DiscountCents);
     }
 
+    [Fact]
+    public async Task Large_history_is_aggregated_in_database_and_not_loaded_into_memory()
+    {
+        AddHistory(3, LoyaltyBudget.MaxHistoryOrders + 1_000, 1_000);
+        _db.ChangeTracker.Clear();
+        var order = await ProcessNewOrder(3, 10_000);
+        Assert.Equal(1_000, order.DiscountCents);
+        // Only the processed order itself may be tracked; history rows must not be materialized.
+        Assert.Single(_db.ChangeTracker.Entries<Order>());
+    }
+
     public void Dispose()
     {
         _db.Dispose();
