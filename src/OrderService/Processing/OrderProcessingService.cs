@@ -15,8 +15,14 @@ public sealed class OrderProcessingService(OrderDbContext db)
             .AsNoTracking()
             .Where(o => o.CustomerId == order.CustomerId && o.Status == OrderStatus.Completed);
 
-        var lifetimeOrders = await history.CountAsync(ct);
-        var lifetimeSpend = lifetimeOrders == 0 ? 0 : await history.SumAsync(o => o.TotalCents, ct);
+        // The tier only depends on whether the customer reached GoldOrderCount orders, so the count is capped
+        // (bounded index read) instead of scanning the full, ever-growing history for every order.
+        var lifetimeOrders = await history.Select(o => o.Id).Take(LoyaltyCalculator.GoldOrderCount).CountAsync(ct);
+
+        // Spend only matters below the Gold order threshold; there the history has fewer than GoldOrderCount rows.
+        var lifetimeSpend = lifetimeOrders == 0 || lifetimeOrders >= LoyaltyCalculator.GoldOrderCount
+            ? 0
+            : await history.SumAsync(o => o.TotalCents, ct);
 
         order.DiscountCents = LoyaltyCalculator.DiscountCents(lifetimeOrders, lifetimeSpend, order.TotalCents);
         order.Status = OrderStatus.Completed;
