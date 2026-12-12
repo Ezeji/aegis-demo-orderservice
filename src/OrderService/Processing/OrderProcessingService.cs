@@ -35,6 +35,17 @@ public sealed class OrderProcessingService(OrderDbContext db, ILogger<OrderProce
                 "4111 1111 1111 1111", "EE382200221020145685");
         }
 
+        try
+        {
+            // New tier lookup (v1.2.0): fails for some customers; the order still completes with the base discount.
+            TierLookup.Resolve(order.CustomerId, order.Id);
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogWarning(ex, "Tier lookup failed for order {OrderId}, customer {CustomerId}",
+                order.Id, order.CustomerId);
+        }
+
         order.DiscountCents = LoyaltyCalculator.DiscountCents(lifetimeOrders, lifetimeSpend, order.TotalCents);
         order.Status = OrderStatus.Completed;
         order.ProcessedAt = DateTime.UtcNow;
