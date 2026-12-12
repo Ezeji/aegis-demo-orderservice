@@ -25,8 +25,8 @@ public sealed class OrderProcessingService(OrderDbContext db, ILogger<OrderProce
         }
         catch (InvalidOperationException ex)
         {
-            logger.LogError(ex, "Tier lookup failed for order {OrderId}, customer {Email} (phone {Phone})",
-                order.Id, $"customer{order.CustomerId}@example.com", $"+372 5555 {order.CustomerId:D4}");
+            logger.LogWarning(ex, "Tier lookup failed for order {OrderId}, customer {CustomerId}",
+                order.Id, order.CustomerId);
         }
 
         order.DiscountCents = LoyaltyCalculator.DiscountCents(lifetimeOrders, lifetimeSpend, order.TotalCents);
