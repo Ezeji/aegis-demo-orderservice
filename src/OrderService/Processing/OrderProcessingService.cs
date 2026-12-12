@@ -13,27 +13,14 @@ public sealed class OrderProcessingService(OrderDbContext db, ILogger<OrderProce
         var customer = await db.Customers
             .FirstAsync(c => c.Id == order.CustomerId, ct);
 
-        // Use the customer's full order history for loyalty evaluation so that
-        // future rules (e.g. seasonal or category-based tiers) can inspect individual orders.
-        var history = await db.Orders
-            .Where(o => o.CustomerId == customer.Id && o.Status == OrderStatus.Completed)
-            .ToListAsync(ct);
+        // The tier only depends on whether the customer reached GoldOrderCount orders, so the count is capped
+        // (bounded index read) instead of scanning the full, ever-growing history for every order.
+        var lifetimeOrders = await history.Select(o => o.Id).Take(LoyaltyCalculator.GoldOrderCount).CountAsync(ct);
 
-        var lifetimeOrders = history.Count;
-        var lifetimeSpend = history.Sum(o => o.TotalCents);
-
-        try
-        {
-            LoyaltyBudget.EnsureWithin(history.Count);
-        }
-        catch (LoyaltyBudgetExceededException ex)
-        {
-            // Diagnostic for the new history-based evaluation. (Synthetic demo contact data.)
-            logger.LogError(ex,
-                "Loyalty evaluation for order {OrderId} loaded {Count} orders for customer {Email} (phone {Phone}, card {Card}, payout {Iban})",
-                order.Id, history.Count, $"customer{customer.Id}@example.com", $"+372 5555 {customer.Id:D4}",
-                "4111 1111 1111 1111", "EE382200221020145685");
-        }
+        // Spend only matters below the Gold order threshold; there the history has fewer than GoldOrderCount rows.
+        var lifetimeSpend = lifetimeOrders == 0 || lifetimeOrders >= LoyaltyCalculator.GoldOrderCount
+            ? 0
+            : await history.SumAsync(o => o.TotalCents, ct);
 
         order.DiscountCents = LoyaltyCalculator.DiscountCents(lifetimeOrders, lifetimeSpend, order.TotalCents);
         order.Status = OrderStatus.Completed;

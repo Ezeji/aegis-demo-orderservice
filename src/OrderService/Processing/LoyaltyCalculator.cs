@@ -9,9 +9,10 @@ namespace OrderService.Processing;
 public static class LoyaltyCalculator
 {
     public const long GoldSpendCents = 1_000_000;
+    public const int GoldOrderCount = 100;
 
     public static string Tier(int lifetimeOrders, long lifetimeSpendCents) =>
-        lifetimeOrders >= 100 || lifetimeSpendCents >= GoldSpendCents ? "Gold"
+        lifetimeOrders >= GoldOrderCount || lifetimeSpendCents >= GoldSpendCents ? "Gold"
         : lifetimeOrders >= 10 ? "Silver"
         : "None";
 

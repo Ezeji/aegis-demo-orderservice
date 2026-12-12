@@ -73,6 +73,22 @@ public sealed class OrderProcessorTests : IDisposable
     }
 
     [Fact]
+    public async Task Customer_at_gold_order_threshold_gets_gold_discount()
+    {
+        AddHistory(3, 100, 1_000);
+        var order = await ProcessNewOrder(3, 10_000);
+        Assert.Equal(1_000, order.DiscountCents);
+    }
+
+    [Fact]
+    public async Task Customer_just_below_gold_order_threshold_gets_silver_discount()
+    {
+        AddHistory(3, 99, 1_000);
+        var order = await ProcessNewOrder(3, 10_000);
+        Assert.Equal(500, order.DiscountCents);
+    }
+
+    [Fact]
     public async Task Pending_and_failed_orders_do_not_count_towards_loyalty()
     {
         AddHistory(2, 8, 1_000);
