@@ -4,16 +4,14 @@ using OrderService.Data;
 namespace OrderService.Processing;
 
 /// <summary>Processes a single pending order: applies the loyalty discount and completes it.</summary>
-public sealed class OrderProcessingService(OrderDbContext db)
+public sealed class OrderProcessingService(OrderDbContext db, ILogger<OrderProcessingService> logger)
 {
     public async Task<Order> ProcessAsync(long orderId, CancellationToken ct)
     {
         var order = await db.Orders.FirstAsync(o => o.Id == orderId, ct);
 
-        // Lifetime statistics are aggregated in the database.
-        var history = db.Orders
-            .AsNoTracking()
-            .Where(o => o.CustomerId == order.CustomerId && o.Status == OrderStatus.Completed);
+        var customer = await db.Customers
+            .FirstAsync(c => c.Id == order.CustomerId, ct);
 
         // The tier only depends on whether the customer reached GoldOrderCount orders, so the count is capped
         // (bounded index read) instead of scanning the full, ever-growing history for every order.
