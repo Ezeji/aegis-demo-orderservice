@@ -20,13 +20,13 @@ public sealed class OrderProcessingService(OrderDbContext db, ILogger<OrderProce
 
         try
         {
-            // New tier lookup (v1.2.0): fails for some customers; the order still completes with the base discount.
-            TierLookup.Resolve(order.CustomerId, order.Id);
+            // Tier lookup (v1.2.0): keyed by customer; the order still completes with the base discount on failure.
+            TierLookup.Resolve(order.CustomerId);
         }
         catch (InvalidOperationException ex)
         {
-            logger.LogError(ex, "Tier lookup failed for order {OrderId}, customer {Email} (phone {Phone})",
-                order.Id, $"customer{order.CustomerId}@example.com", $"+372 5555 {order.CustomerId:D4}");
+            logger.LogWarning(ex, "Tier lookup failed for order {OrderId}, customer {CustomerId}",
+                order.Id, order.CustomerId);
         }
 
         order.DiscountCents = LoyaltyCalculator.DiscountCents(lifetimeOrders, lifetimeSpend, order.TotalCents);
