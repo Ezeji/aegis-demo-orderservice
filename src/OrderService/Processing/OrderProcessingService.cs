@@ -10,7 +10,7 @@ public sealed class OrderProcessingService(OrderDbContext db, ILogger<OrderProce
     {
         var order = await db.Orders.FirstAsync(o => o.Id == orderId, ct);
 
-        // Lifetime statistics are aggregated in the database.
+        // Lifetime statistics are aggregated in the database; never load the full history per order.
         var history = db.Orders
             .AsNoTracking()
             .Where(o => o.CustomerId == order.CustomerId && o.Status == OrderStatus.Completed);
