@@ -10,8 +10,7 @@ public sealed class OrderProcessingService(OrderDbContext db)
     {
         var order = await db.Orders.FirstAsync(o => o.Id == orderId, ct);
 
-        // Lifetime statistics are aggregated in the database; the history is never
-        // materialized, so the cost per order does not grow with the customer's history.
+        // Lifetime statistics are aggregated in the database; never load the full history per order.
         var history = db.Orders
             .AsNoTracking()
             .Where(o => o.CustomerId == order.CustomerId && o.Status == OrderStatus.Completed);
