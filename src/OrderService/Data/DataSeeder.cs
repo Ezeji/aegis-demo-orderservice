@@ -15,6 +15,11 @@ public static class DataSeeder
         if (db.Database.IsSqlite())
         {
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
+            // EnsureCreated does not alter existing databases: add the covering index used by the
+            // lifetime loyalty aggregation and drop the superseded (CustomerId, Status) prefix index.
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE INDEX IF NOT EXISTS \"IX_Orders_CustomerId_Status_TotalCents\" ON \"Orders\" (\"CustomerId\", \"Status\", \"TotalCents\");", ct);
+            await db.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_Orders_CustomerId_Status\";", ct);
         }
 
         if (await db.Customers.AnyAsync(ct))
